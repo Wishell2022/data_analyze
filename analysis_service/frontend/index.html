@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数据分析网页服务</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --panel: rgba(255, 255, 255, 0.88);
+      --ink: #1d2a39;
+      --muted: #60748a;
+      --line: rgba(27, 43, 58, 0.12);
+      --grid: rgba(148, 163, 184, 0.22);
+      --brand: #0d9488;
+      --brand-deep: #115e59;
+      --warning: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(13, 148, 136, 0.22), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(14, 116, 144, 0.18), transparent 32%),
+        linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    }
+
+    .shell {
+      width: min(1480px, calc(100% - 32px));
+      margin: 24px auto 40px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+    }
+
+    .hero {
+      padding: 28px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto -120px -120px auto;
+      width: 280px;
+      height: 280px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.16), rgba(14, 116, 144, 0.18));
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1.05;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 880px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .panel {
+      padding: 22px;
+    }
+
+    h2,
+    h3 {
+      margin: 0;
+    }
+
+    .toolbar {
+      padding: 18px 22px 22px;
+    }
+
+    .toolbar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .toolbar-grid label,
+    .slice-controls label,
+    .matrix-controls label {
+      display: grid;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .toolbar-span-2 {
+      grid-column: span 2;
+    }
+
+    .toolbar-action {
+      display: grid;
+      align-self: end;
+    }
+
+    .toolbar-status {
+      min-height: 24px;
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--brand-deep);
+      grid-column: 1 / -1;
+    }
+
+    input,
+    select,
+    button {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(96, 116, 138, 0.28);
+      padding: 12px 14px;
+      font-size: 15px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.94);
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: rgba(13, 148, 136, 0.65);
+      box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.12);
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      color: white;
+      background: linear-gradient(135deg, var(--brand), #0f766e);
+      border: none;
+      transition: transform 140ms ease, box-shadow 140ms ease;
+      box-shadow: 0 12px 24px rgba(15, 118, 110, 0.2);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 16px 30px rgba(15, 118, 110, 0.24);
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, #475569, #334155);
+      box-shadow: none;
+    }
+
+    .meta {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .meta-item {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(248, 250, 252, 0.9);
+    }
+
+    .meta-item strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-item span {
+      display: block;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .results {
+      display: grid;
+      gap: 20px;
+      padding: 24px;
+    }
+
+    .results-header {
+      display: grid;
+      gap: 8px;
+    }
+
+    .status {
+      min-height: 24px;
+      margin: 0;
+      color: var(--brand-deep);
+      font-size: 14px;
+    }
+
+    .status.warning,
+    .toolbar-status.warning {
+      color: var(--warning);
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .chart-stack,
+    .slice-viewer,
+    .matrix-viewer {
+      display: grid;
+      gap: 18px;
+    }
+
+    .chart-card {
+      display: grid;
+      gap: 14px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(248, 250, 252, 0.9);
+    }
+
+    .chart-copy {
+      display: grid;
+      gap: 4px;
+    }
+
+    .chart-copy h3 {
+      font-size: 20px;
+    }
+
+    .chart-copy p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .slice-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .matrix-viewer {
+      padding-top: 4px;
+      border-top: 1px solid var(--line);
+    }
+
+    .matrix-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .matrix-selection-status {
+      margin-top: -6px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px dashed var(--line);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--muted);
+    }
+
+    .series-picker {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: rgba(248, 250, 252, 0.9);
+    }
+
+    .series-picker label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .series-picker input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      padding: 0;
+      flex: 0 0 auto;
+      accent-color: var(--brand);
+      box-shadow: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: white;
+    }
+
+    .matrix-canvas {
+      width: min(100%, 900px);
+      max-width: 900px;
+      justify-self: center;
+      cursor: crosshair;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .toolbar-span-2 {
+        grid-column: span 1;
+      }
+
+      .shell {
+        width: min(100%, calc(100% - 20px));
+        margin: 12px auto 24px;
+      }
+
+      .panel,
+      .hero,
+      .toolbar,
+      .results {
+        padding: 18px;
+      }
+
+      .chart-copy h3 {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <h1>数据分析网页服务</h1>
+      <p>把原始 MATLAB 二进制分析流程迁移成 Python：输入位置、采样点数、发射/接收天线个数、相位累积个数、AD 位数和文件路径，即可在网页里查看每个位置的 FFT 幅度热力图与最大幅度曲线。</p>
+    </section>
+
+    <section class="toolbar panel">
+      <form class="toolbar-grid" id="analyze-form">
+        <label class="toolbar-span-2">
+          数据目录
+          <input id="directory" name="directory" placeholder="默认当前目录">
+        </label>
+
+        <div class="toolbar-action">
+          <button class="secondary" type="button" id="refresh-files">刷新当前目录 .dat 文件</button>
+        </div>
+
+        <label class="toolbar-span-2">
+          当前目录文件
+          <select id="file-select" name="file-select">
+            <option value="">未选择，将尝试自动使用当前目录唯一 .dat 文件</option>
+          </select>
+        </label>
+
+        <label class="toolbar-span-2">
+          手动输入文件路径
+          <input id="file-path" name="file-path" placeholder="可留空">
+        </label>
+
+        <label>
+          位置
+          <input id="positions" name="positions" type="number" min="1" value="16" required>
+        </label>
+
+        <label>
+          采样点数
+          <input id="sample-points" name="sample-points" type="number" min="1" value="16" required>
+        </label>
+
+        <label>
+          发射天线个数
+          <input id="tx-count" name="tx-count" type="number" min="1" value="24" required>
+        </label>
+
+        <label>
+          接收天线个数
+          <input id="rx-count" name="rx-count" type="number" min="1" value="23" required>
+        </label>
+
+        <label>
+          相位累积个数
+          <input id="phase-accumulations" name="phase-accumulations" type="number" min="1" value="16" required>
+        </label>
+
+        <label>
+          AD 位数
+          <input id="ad-bits" name="ad-bits" type="number" min="1" value="16" required>
+        </label>
+
+        <div class="toolbar-action">
+          <button type="submit">开始分析</button>
+        </div>
+
+        <p class="toolbar-status" id="toolbar-status">等待分析。</p>
+      </form>
+    </section>
+
+    <section class="results panel hidden" id="results">
+      <div class="results-header">
+        <h2>结果展示</h2>
+        <p class="status" id="status">等待分析。</p>
+      </div>
+
+      <div class="meta hidden" id="meta">
+        <div class="meta-item">
+          <strong>使用文件</strong>
+          <span id="resolved-file">-</span>
+        </div>
+        <div class="meta-item">
+          <strong>通道总数</strong>
+          <span id="channel-count">-</span>
+        </div>
+        <div class="meta-item">
+          <strong>热力图位置索引</strong>
+          <select id="position-select"></select>
+        </div>
+      </div>
+
+      <div class="chart-stack hidden" id="charts">
+        <article class="chart-card">
+          <div class="chart-copy">
+            <h3>最大幅度曲线</h3>
+            <p>横轴：位置索引</p>
+            <p>纵轴：幅度值</p>
+          </div>
+          <canvas id="line-chart" width="1200" height="420"></canvas>
+        </article>
+
+        <article class="chart-card">
+          <div class="chart-copy">
+            <h3>FFT 热力图</h3>
+            <p>横轴：通道索引</p>
+            <p>纵轴：频率索引</p>
+          </div>
+          <canvas id="heatmap" width="1200" height="560"></canvas>
+        </article>
+      </div>
+
+      <section class="slice-viewer hidden" id="slice-viewer">
+        <div class="slice-controls">
+          <label>
+            横轴
+            <select id="axis-mode">
+              <option value="frequency">频率索引</option>
+              <option value="channel">通道索引</option>
+              <option value="position">位置索引</option>
+            </select>
+          </label>
+
+          <label>
+            <span id="fixed-index-a-label">位置索引</span>
+            <input id="fixed-index-a" type="number" min="1" value="1">
+          </label>
+
+          <label>
+            <span id="fixed-index-b-label">通道索引</span>
+            <input id="fixed-index-b" type="number" min="1" value="1">
+          </label>
+
+          <label>
+            上下键控制
+            <select id="keyboard-target"></select>
+          </label>
+        </div>
+
+        <fieldset class="series-picker">
+          <legend>曲线选择</legend>
+          <label><input id="series-real" type="checkbox"> 实部</label>
+          <label><input id="series-imag" type="checkbox"> 虚部</label>
+          <label><input id="series-magnitude" type="checkbox" checked> 幅度</label>
+        </fieldset>
+
+        <article class="chart-card">
+          <div class="chart-copy">
+            <h3>索引切片查看器</h3>
+            <p>横轴：当前切片索引</p>
+            <p>纵轴：数值</p>
+          </div>
+          <p class="status" id="slice-status">请先完成分析。</p>
+          <canvas id="slice-chart" width="1200" height="460"></canvas>
+        </article>
+      </section>
+
+      <section class="matrix-viewer hidden" id="matrix-viewer">
+        <div class="matrix-controls">
+          <label>
+            频率索引
+            <input id="matrix-frequency-index" type="number" min="1" value="1">
+          </label>
+
+          <label>
+            位置索引
+            <input id="matrix-position-index" type="number" min="1" value="10">
+          </label>
+
+          <label>
+            上下键控制
+            <select id="matrix-keyboard-target">
+              <option value="frequency">频率索引</option>
+              <option value="position">位置索引</option>
+            </select>
+          </label>
+        </div>
+
+        <article class="chart-card">
+          <div class="chart-copy">
+            <h3>展开通道矩阵图</h3>
+            <p>横轴：发射天线</p>
+            <p>纵轴：接收天线</p>
+          </div>
+          <p class="status" id="matrix-status">请先完成分析。</p>
+          <p class="status matrix-selection-status" id="matrix-selection-status">点击矩阵查看对应的 x坐标、y坐标和值。</p>
+          <canvas class="matrix-canvas" id="matrix-heatmap" width="900" height="900"></canvas>
+        </article>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const statusNode = document.getElementById("status");
+    const toolbarStatusNode = document.getElementById("toolbar-status");
+    const resultsNode = document.getElementById("results");
+    const metaNode = document.getElementById("meta");
+    const chartsNode = document.getElementById("charts");
+    const sliceViewerNode = document.getElementById("slice-viewer");
+    const sliceStatusNode = document.getElementById("slice-status");
+    const resolvedFileNode = document.getElementById("resolved-file");
+    const channelCountNode = document.getElementById("channel-count");
+    const positionSelectNode = document.getElementById("position-select");
+    const fileSelectNode = document.getElementById("file-select");
+    const axisModeNode = document.getElementById("axis-mode");
+    const fixedIndexANode = document.getElementById("fixed-index-a");
+    const fixedIndexBNode = document.getElementById("fixed-index-b");
+    const fixedIndexALabelNode = document.getElementById("fixed-index-a-label");
+    const fixedIndexBLabelNode = document.getElementById("fixed-index-b-label");
+    const keyboardTargetNode = document.getElementById("keyboard-target");
+    const seriesRealNode = document.getElementById("series-real");
+    const seriesImagNode = document.getElementById("series-imag");
+    const seriesMagnitudeNode = document.getElementById("series-magnitude");
+    const matrixViewerNode = document.getElementById("matrix-viewer");
+    const matrixStatusNode = document.getElementById("matrix-status");
+    const matrixSelectionStatusNode = document.getElementById("matrix-selection-status");
+    const matrixFrequencyIndexNode = document.getElementById("matrix-frequency-index");
+    const matrixPositionIndexNode = document.getElementById("matrix-position-index");
+    const matrixKeyboardTargetNode = document.getElementById("matrix-keyboard-target");
+    const matrixHeatmapNode = document.getElementById("matrix-heatmap");
+
+    const DEFAULT_CHART_MARGINS = {top: 28, right: 28, bottom: 70, left: 84};
+    let lastResult = null;
+    let activeKeyboardPanel = "matrix";
+    const sliceState = {
+      axisMode: "frequency",
+      fixedIndices: {
+        frequency: 1,
+        position: 1,
+        channel: 1,
+      },
+      keyboardTarget: "position",
+      selectedSeries: {
+        real: false,
+        imag: false,
+        magnitude: true,
+      },
+    };
+    const matrixState = {
+      frequency: 1,
+      position: 10,
+      keyboardTarget: "frequency",
+      selectedCell: null,
+    };
+
+    axisModeNode.value = sliceState.axisMode;
+    seriesRealNode.checked = sliceState.selectedSeries.real;
+    seriesImagNode.checked = sliceState.selectedSeries.imag;
+    seriesMagnitudeNode.checked = sliceState.selectedSeries.magnitude;
+    matrixKeyboardTargetNode.value = matrixState.keyboardTarget;
+
+    function setStatus(message, warning = false) {
+      statusNode.textContent = message;
+      toolbarStatusNode.textContent = message;
+      statusNode.classList.toggle("warning", warning);
+      toolbarStatusNode.classList.toggle("warning", warning);
+    }
+
+    function formatTick(value) {
+      if (!Number.isFinite(value)) {
+        return "";
+      }
+      if (Math.abs(value - Math.round(value)) < 1e-9) {
+        return String(Math.round(value));
+      }
+      const precision = Math.abs(value) >= 100 ? 1 : 2;
+      return value.toFixed(precision).replace(/\.?0+$/, "");
+    }
+
+    function getPlotBounds(canvas, margins = DEFAULT_CHART_MARGINS) {
+      return {
+        left: margins.left,
+        top: margins.top,
+        width: canvas.width - margins.left - margins.right,
+        height: canvas.height - margins.top - margins.bottom,
+        right: canvas.width - margins.right,
+        bottom: canvas.height - margins.bottom,
+      };
+    }
+
+    function getHeatmapBounds(canvas, options = {}) {
+      const baseBounds = getPlotBounds(canvas, options.margins || {top: 28, right: 32, bottom: 76, left: 90});
+      if (!options.square) {
+        return baseBounds;
+      }
+
+      const size = Math.min(baseBounds.width, baseBounds.height);
+      const left = baseBounds.left + (baseBounds.width - size) / 2;
+      const top = baseBounds.top + (baseBounds.height - size) / 2;
+      return {
+        left,
+        top,
+        width: size,
+        height: size,
+        right: left + size,
+        bottom: top + size,
+      };
+    }
+
+    function getValueDomain(minValue, maxValue) {
+      if (minValue === maxValue) {
+        const padding = Math.max(Math.abs(minValue) * 0.1, 1);
+        return {
+          min: minValue - padding,
+          max: maxValue + padding,
+        };
+      }
+      return {min: minValue, max: maxValue};
+    }
+
+    function getTickValues(minValue, maxValue, tickCount = 5) {
+      if (tickCount <= 1) {
+        return [minValue];
+      }
+
+      const values = [];
+      const step = (maxValue - minValue) / (tickCount - 1);
+      for (let index = 0; index < tickCount; index += 1) {
+        values.push(minValue + step * index);
+      }
+      return values;
+    }
+
+    function getIndexTicks(length, maxTicks = 6) {
+      if (length <= 1) {
+        return [1];
+      }
+
+      const step = Math.max(1, Math.ceil((length - 1) / Math.max(maxTicks - 1, 1)));
+      const ticks = [];
+      for (let value = 1; value <= length; value += step) {
+        ticks.push(value);
+      }
+      if (ticks[ticks.length - 1] !== length) {
+        ticks.push(length);
+      }
+      return ticks;
+    }
+
+    function createIndexTickDescriptors(length, maxTicks = 6) {
+      const denominator = Math.max(length - 1, 1);
+      return getIndexTicks(length, maxTicks).map((value) => ({
+        ratio: (value - 1) / denominator,
+        label: String(value),
+      }));
+    }
+
+    function createValueTickDescriptors(minValue, maxValue, tickCount = 5) {
+      const domain = getValueDomain(minValue, maxValue);
+      const span = domain.max - domain.min || 1;
+      return getTickValues(domain.min, domain.max, tickCount).map((value) => ({
+        ratio: (value - domain.min) / span,
+        label: formatTick(value),
+      }));
+    }
+
+    function drawChartFrame(context, canvas, bounds, xTicks, yTicks, xLabel, yLabel) {
+      context.strokeStyle = "#cbd5e1";
+      context.lineWidth = 1;
+      context.font = "13px Segoe UI";
+      context.fillStyle = "#60748a";
+      context.textAlign = "center";
+      context.textBaseline = "top";
+
+      xTicks.forEach((tick) => {
+        const x = bounds.left + tick.ratio * bounds.width;
+        context.beginPath();
+        context.moveTo(x, bounds.top);
+        context.lineTo(x, bounds.bottom);
+        context.stroke();
+        context.fillText(tick.label, x, bounds.bottom + 10);
+      });
+
+      context.textAlign = "right";
+      context.textBaseline = "middle";
+      yTicks.forEach((tick) => {
+        const y = bounds.bottom - tick.ratio * bounds.height;
+        context.beginPath();
+        context.moveTo(bounds.left, y);
+        context.lineTo(bounds.right, y);
+        context.stroke();
+        context.fillText(tick.label, bounds.left - 10, y);
+      });
+
+      context.strokeStyle = "#475569";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(bounds.left, bounds.top);
+      context.lineTo(bounds.left, bounds.bottom);
+      context.lineTo(bounds.right, bounds.bottom);
+      context.stroke();
+
+      context.fillStyle = "#1d2a39";
+      context.textAlign = "center";
+      context.textBaseline = "top";
+      context.font = "14px Segoe UI";
+      context.fillText(xLabel, bounds.left + bounds.width / 2, canvas.height - 30);
+
+      context.save();
+      context.translate(26, bounds.top + bounds.height / 2);
+      context.rotate(-Math.PI / 2);
+      context.textAlign = "center";
+      context.textBaseline = "top";
+      context.fillText(yLabel, 0, 0);
+      context.restore();
+    }
+
+    async function refreshFiles() {
+      const directory = document.getElementById("directory").value.trim();
+      const query = directory ? `?directory=${encodeURIComponent(directory)}` : "";
+
+      try {
+        const response = await fetch(`/api/files${query}`);
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || "读取文件列表失败");
+        }
+
+        fileSelectNode.innerHTML = '<option value="">未选择，将尝试自动使用当前目录唯一 .dat 文件</option>';
+        payload.files.forEach((file) => {
+          const option = document.createElement("option");
+          option.value = file.path;
+          option.textContent = file.name;
+          fileSelectNode.appendChild(option);
+        });
+
+        setStatus(`已加载 ${payload.files.length} 个 .dat 文件。`);
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    function drawLineChart(values) {
+      const canvas = document.getElementById("line-chart");
+      const context = canvas.getContext("2d");
+      const bounds = getPlotBounds(canvas);
+
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (!values.length) {
+        return;
+      }
+
+      const minValue = Math.min(...values);
+      const maxValue = Math.max(...values);
+      const domain = getValueDomain(minValue, maxValue);
+      const span = domain.max - domain.min || 1;
+      drawChartFrame(
+        context,
+        canvas,
+        bounds,
+        createIndexTickDescriptors(values.length),
+        createValueTickDescriptors(minValue, maxValue),
+        "位置索引",
+        "幅度值",
+      );
+
+      context.strokeStyle = "#0d9488";
+      context.lineWidth = 3;
+      context.beginPath();
+      values.forEach((value, index) => {
+        const x = bounds.left + (bounds.width * index) / Math.max(values.length - 1, 1);
+        const y = bounds.bottom - ((value - domain.min) / span) * bounds.height;
+        if (index === 0) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      });
+      context.stroke();
+
+      context.fillStyle = "#0d9488";
+      values.forEach((value, index) => {
+        const x = bounds.left + (bounds.width * index) / Math.max(values.length - 1, 1);
+        const y = bounds.bottom - ((value - domain.min) / span) * bounds.height;
+        context.beginPath();
+        context.arc(x, y, 3.2, 0, Math.PI * 2);
+        context.fill();
+      });
+
+      context.fillStyle = "rgba(13, 148, 136, 0.1)";
+      context.fillRect(canvas.width - 220, 16, 190, 34);
+      context.fillStyle = "#115e59";
+      context.font = "14px Segoe UI";
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillText(`最大值: ${formatTick(maxValue)}`, canvas.width - 205, 33);
+    }
+
+    function drawHeatmapOnCanvas(canvasId, matrix, xLabel, yLabel, options = {}) {
+      const canvas = document.getElementById(canvasId);
+      const context = canvas.getContext("2d");
+      const bounds = getHeatmapBounds(canvas, options);
+      const rows = matrix.length;
+      const cols = matrix[0]?.length || 0;
+
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (!rows || !cols) {
+        return;
+      }
+
+      let minValue = Number.POSITIVE_INFINITY;
+      let maxValue = Number.NEGATIVE_INFINITY;
+
+      matrix.forEach((row) => {
+        row.forEach((value) => {
+          minValue = Math.min(minValue, value);
+          maxValue = Math.max(maxValue, value);
+        });
+      });
+
+      const span = maxValue - minValue || 1;
+      const cellWidth = bounds.width / cols;
+      const cellHeight = bounds.height / rows;
+
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const ratio = (matrix[row][col] - minValue) / span;
+          const red = Math.round(255 * ratio);
+          const green = Math.round(180 - 120 * ratio);
+          const blue = Math.round(255 - 190 * ratio);
+          context.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+          context.fillRect(
+            bounds.left + col * cellWidth,
+            bounds.top + row * cellHeight,
+            cellWidth,
+            cellHeight,
+          );
+        }
+      }
+
+      drawChartFrame(
+        context,
+        canvas,
+        bounds,
+        createIndexTickDescriptors(cols),
+        createIndexTickDescriptors(rows),
+        xLabel,
+        yLabel,
+      );
+
+      if (options.selectedCell) {
+        const {row, col} = options.selectedCell;
+        if (row >= 0 && row < rows && col >= 0 && col < cols) {
+          context.save();
+          context.strokeStyle = "#0f172a";
+          context.lineWidth = 2.5;
+          context.strokeRect(
+            bounds.left + col * cellWidth + 1,
+            bounds.top + row * cellHeight + 1,
+            Math.max(cellWidth - 2, 0),
+            Math.max(cellHeight - 2, 0),
+          );
+          context.restore();
+        }
+      }
+
+      context.fillStyle = "rgba(17, 94, 89, 0.92)";
+      context.fillRect(canvas.width - 260, 18, 220, 36);
+      context.fillStyle = "#ffffff";
+      context.font = "14px Segoe UI";
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillText(`范围: ${formatTick(minValue)} ~ ${formatTick(maxValue)}`, canvas.width - 245, 36);
+    }
+
+    function drawHeatmap(matrix) {
+      drawHeatmapOnCanvas("heatmap", matrix, "通道索引", "频率索引");
+    }
+
+    function drawMatrixHeatmap(matrix) {
+      drawHeatmapOnCanvas("matrix-heatmap", matrix, "发射天线", "接收天线", {
+        square: true,
+        selectedCell: matrixState.selectedCell,
+      });
+    }
+
+    function updatePositionSelector(positionCount) {
+      positionSelectNode.innerHTML = "";
+      for (let index = 0; index < positionCount; index += 1) {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = `位置 ${index + 1}`;
+        positionSelectNode.appendChild(option);
+      }
+    }
+
+    function getDimensionLimits() {
+      if (!lastResult) {
+        return {frequency: 1, position: 1, channel: 1};
+      }
+
+      return {
+        frequency: lastResult.sample_points,
+        position: lastResult.positions,
+        channel: lastResult.channel_count,
+      };
+    }
+
+    function getFixedDimensions(axisMode) {
+      if (axisMode === "frequency") {
+        return ["position", "channel"];
+      }
+      if (axisMode === "channel") {
+        return ["position", "frequency"];
+      }
+      return ["frequency", "channel"];
+    }
+
+    function getDimensionText(dimension) {
+      if (dimension === "frequency") {
+        return "频率";
+      }
+      if (dimension === "channel") {
+        return "通道";
+      }
+      return "位置";
+    }
+
+    function getMatrixSlice() {
+      return lastResult.expanded_real[matrixState.position - 1][matrixState.frequency - 1];
+    }
+
+    function normalizeMatrixSelection(matrix) {
+      const rows = matrix.length;
+      const cols = matrix[0]?.length || 0;
+      if (!rows || !cols) {
+        matrixState.selectedCell = null;
+        return;
+      }
+
+      if (!matrixState.selectedCell) {
+        return;
+      }
+
+      matrixState.selectedCell = {
+        row: Math.min(Math.max(matrixState.selectedCell.row, 0), rows - 1),
+        col: Math.min(Math.max(matrixState.selectedCell.col, 0), cols - 1),
+      };
+    }
+
+    function renderMatrixSelectionStatus(matrix) {
+      if (!matrixState.selectedCell) {
+        matrixSelectionStatusNode.textContent = "点击矩阵查看对应的 x坐标、y坐标和值。";
+        return;
+      }
+
+      const {row, col} = matrixState.selectedCell;
+      matrixSelectionStatusNode.textContent = `x坐标=${col + 1}，y坐标=${row + 1}，值=${formatTick(matrix[row][col])}`;
+    }
+
+    function pickMatrixCell(event, matrix) {
+      const canvas = matrixHeatmapNode;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) {
+        return null;
+      }
+
+      const pointX = (event.clientX - rect.left) * (canvas.width / rect.width);
+      const pointY = (event.clientY - rect.top) * (canvas.height / rect.height);
+      const bounds = getHeatmapBounds(canvas, {square: true});
+      const rows = matrix.length;
+      const cols = matrix[0]?.length || 0;
+
+      if (
+        !rows ||
+        !cols ||
+        pointX < bounds.left ||
+        pointX > bounds.right ||
+        pointY < bounds.top ||
+        pointY > bounds.bottom
+      ) {
+        return null;
+      }
+
+      return {
+        col: Math.min(Math.floor(((pointX - bounds.left) / bounds.width) * cols), cols - 1),
+        row: Math.min(Math.floor(((pointY - bounds.top) / bounds.height) * rows), rows - 1),
+      };
+    }
+
+    function readComplexAt(positionIndex, frequencyIndex, channelIndex) {
+      return {
+        real: lastResult.averaged_real[positionIndex][frequencyIndex][channelIndex],
+        imag: lastResult.averaged_imag[positionIndex][frequencyIndex][channelIndex],
+      };
+    }
+
+    function buildSliceSeries() {
+      const limits = getDimensionLimits();
+      const values = [];
+
+      for (let axisIndex = 1; axisIndex <= limits[sliceState.axisMode]; axisIndex += 1) {
+        let positionIndex = sliceState.fixedIndices.position;
+        let frequencyIndex = sliceState.fixedIndices.frequency;
+        let channelIndex = sliceState.fixedIndices.channel;
+
+        if (sliceState.axisMode === "position") {
+          positionIndex = axisIndex;
+        } else if (sliceState.axisMode === "frequency") {
+          frequencyIndex = axisIndex;
+        } else {
+          channelIndex = axisIndex;
+        }
+
+        const sample = readComplexAt(positionIndex - 1, frequencyIndex - 1, channelIndex - 1);
+        values.push({
+          index: axisIndex,
+          real: sample.real,
+          imag: sample.imag,
+          magnitude: Math.hypot(sample.real, sample.imag),
+        });
+      }
+
+      return values;
+    }
+
+    function syncSliceControls() {
+      const limits = getDimensionLimits();
+      const fixedDimensions = getFixedDimensions(sliceState.axisMode);
+
+      axisModeNode.value = sliceState.axisMode;
+      fixedDimensions.forEach((dimension) => {
+        sliceState.fixedIndices[dimension] = Math.min(
+          Math.max(sliceState.fixedIndices[dimension], 1),
+          limits[dimension],
+        );
+      });
+
+      fixedIndexANode.min = "1";
+      fixedIndexANode.max = String(limits[fixedDimensions[0]]);
+      fixedIndexANode.value = String(sliceState.fixedIndices[fixedDimensions[0]]);
+      fixedIndexALabelNode.textContent = `${getDimensionText(fixedDimensions[0])}索引`;
+
+      fixedIndexBNode.min = "1";
+      fixedIndexBNode.max = String(limits[fixedDimensions[1]]);
+      fixedIndexBNode.value = String(sliceState.fixedIndices[fixedDimensions[1]]);
+      fixedIndexBLabelNode.textContent = `${getDimensionText(fixedDimensions[1])}索引`;
+
+      keyboardTargetNode.innerHTML = "";
+      fixedDimensions.forEach((dimension) => {
+        const option = document.createElement("option");
+        option.value = dimension;
+        option.textContent = `${getDimensionText(dimension)}索引`;
+        keyboardTargetNode.appendChild(option);
+      });
+
+      if (!fixedDimensions.includes(sliceState.keyboardTarget)) {
+        sliceState.keyboardTarget = fixedDimensions[0];
+      }
+      keyboardTargetNode.value = sliceState.keyboardTarget;
+      seriesRealNode.checked = sliceState.selectedSeries.real;
+      seriesImagNode.checked = sliceState.selectedSeries.imag;
+      seriesMagnitudeNode.checked = sliceState.selectedSeries.magnitude;
+    }
+
+    function syncMatrixControls() {
+      const limits = getDimensionLimits();
+      matrixState.frequency = Math.min(Math.max(matrixState.frequency, 1), limits.frequency);
+      matrixState.position = Math.min(Math.max(matrixState.position, 1), limits.position);
+
+      matrixFrequencyIndexNode.min = "1";
+      matrixFrequencyIndexNode.max = String(limits.frequency);
+      matrixFrequencyIndexNode.value = String(matrixState.frequency);
+
+      matrixPositionIndexNode.min = "1";
+      matrixPositionIndexNode.max = String(limits.position);
+      matrixPositionIndexNode.value = String(matrixState.position);
+
+      matrixKeyboardTargetNode.value = matrixState.keyboardTarget;
+    }
+
+    function drawSliceChart(series) {
+      const canvas = document.getElementById("slice-chart");
+      const context = canvas.getContext("2d");
+      const bounds = getPlotBounds(canvas, {top: 28, right: 28, bottom: 76, left: 90});
+      const selectedKeys = Object.entries(sliceState.selectedSeries)
+        .filter(([, enabled]) => enabled)
+        .map(([key]) => key);
+
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      const xTicks = createIndexTickDescriptors(series.length || 1);
+      if (!selectedKeys.length) {
+        drawChartFrame(
+          context,
+          canvas,
+          bounds,
+          xTicks,
+          createValueTickDescriptors(0, 1),
+          getAxisLabel(sliceState.axisMode),
+          "数值",
+        );
+        sliceStatusNode.textContent = "请至少选择一条曲线。";
+        return;
+      }
+
+      const yValues = series.flatMap((item) => selectedKeys.map((key) => item[key]));
+      const minValue = Math.min(...yValues);
+      const maxValue = Math.max(...yValues);
+      const domain = getValueDomain(minValue, maxValue);
+      const span = domain.max - domain.min || 1;
+      const seriesMeta = {
+        real: {label: "实部", color: "#2563eb"},
+        imag: {label: "虚部", color: "#dc2626"},
+        magnitude: {label: "幅度", color: "#0d9488"},
+      };
+
+      drawChartFrame(
+        context,
+        canvas,
+        bounds,
+        xTicks,
+        createValueTickDescriptors(minValue, maxValue),
+        getAxisLabel(sliceState.axisMode),
+        "数值",
+      );
+
+      selectedKeys.forEach((key) => {
+        context.strokeStyle = seriesMeta[key].color;
+        context.lineWidth = 2.5;
+        context.beginPath();
+        series.forEach((item, index) => {
+          const x = bounds.left + (bounds.width * index) / Math.max(series.length - 1, 1);
+          const y = bounds.bottom - ((item[key] - domain.min) / span) * bounds.height;
+          if (index === 0) {
+            context.moveTo(x, y);
+          } else {
+            context.lineTo(x, y);
+          }
+        });
+        context.stroke();
+      });
+
+      selectedKeys.forEach((key, legendIndex) => {
+        context.fillStyle = seriesMeta[key].color;
+        context.fillRect(bounds.left + legendIndex * 100, 14, 18, 8);
+        context.fillStyle = "#1d2a39";
+        context.font = "13px Segoe UI";
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillText(seriesMeta[key].label, bounds.left + 24 + legendIndex * 100, 18);
+      });
+    }
+
+    function getAxisLabel(axisMode) {
+      if (axisMode === "frequency") {
+        return "频率索引";
+      }
+      if (axisMode === "channel") {
+        return "通道索引";
+      }
+      return "位置索引";
+    }
+
+    function renderSliceChart() {
+      if (!lastResult) {
+        sliceStatusNode.textContent = "请先完成分析。";
+        return;
+      }
+
+      const series = buildSliceSeries();
+      const fixedDimensions = getFixedDimensions(sliceState.axisMode);
+      sliceStatusNode.textContent = `${getAxisLabel(sliceState.axisMode)}，固定 ${fixedDimensions[0]}=${sliceState.fixedIndices[fixedDimensions[0]]}，${fixedDimensions[1]}=${sliceState.fixedIndices[fixedDimensions[1]]}`;
+      drawSliceChart(series);
+    }
+
+    function renderMatrixViewer() {
+      if (!lastResult) {
+        matrixStatusNode.textContent = "请先完成分析。";
+        return;
+      }
+
+      const matrix = getMatrixSlice();
+      normalizeMatrixSelection(matrix);
+      matrixStatusNode.textContent = `频率索引=${matrixState.frequency}，位置索引=${matrixState.position}`;
+      renderMatrixSelectionStatus(matrix);
+      drawMatrixHeatmap(matrix);
+    }
+
+    function renderResult(payload) {
+      lastResult = payload;
+      resultsNode.classList.remove("hidden");
+      resolvedFileNode.textContent = payload.resolved_file_path;
+      channelCountNode.textContent = String(payload.channel_count);
+      metaNode.classList.remove("hidden");
+      chartsNode.classList.remove("hidden");
+      sliceViewerNode.classList.remove("hidden");
+      matrixViewerNode.classList.remove("hidden");
+      activeKeyboardPanel = "matrix";
+      matrixState.selectedCell = null;
+      updatePositionSelector(payload.positions);
+      drawLineChart(payload.max_per_position);
+      drawHeatmap(payload.heatmaps[0]);
+      syncSliceControls();
+      syncMatrixControls();
+      renderSliceChart();
+      renderMatrixViewer();
+    }
+
+    positionSelectNode.addEventListener("change", () => {
+      if (!lastResult) {
+        return;
+      }
+      drawHeatmap(lastResult.heatmaps[Number(positionSelectNode.value)]);
+    });
+
+    axisModeNode.addEventListener("change", () => {
+      activeKeyboardPanel = "slice";
+      sliceState.axisMode = axisModeNode.value;
+      syncSliceControls();
+      renderSliceChart();
+    });
+
+    fixedIndexANode.addEventListener("input", () => {
+      activeKeyboardPanel = "slice";
+      const fixedDimensions = getFixedDimensions(sliceState.axisMode);
+      sliceState.fixedIndices[fixedDimensions[0]] = Number(fixedIndexANode.value);
+      syncSliceControls();
+      renderSliceChart();
+    });
+
+    fixedIndexBNode.addEventListener("input", () => {
+      activeKeyboardPanel = "slice";
+      const fixedDimensions = getFixedDimensions(sliceState.axisMode);
+      sliceState.fixedIndices[fixedDimensions[1]] = Number(fixedIndexBNode.value);
+      syncSliceControls();
+      renderSliceChart();
+    });
+
+    keyboardTargetNode.addEventListener("change", () => {
+      activeKeyboardPanel = "slice";
+      sliceState.keyboardTarget = keyboardTargetNode.value;
+    });
+
+    seriesRealNode.addEventListener("change", () => {
+      activeKeyboardPanel = "slice";
+      sliceState.selectedSeries.real = seriesRealNode.checked;
+      renderSliceChart();
+    });
+
+    seriesImagNode.addEventListener("change", () => {
+      activeKeyboardPanel = "slice";
+      sliceState.selectedSeries.imag = seriesImagNode.checked;
+      renderSliceChart();
+    });
+
+    seriesMagnitudeNode.addEventListener("change", () => {
+      activeKeyboardPanel = "slice";
+      sliceState.selectedSeries.magnitude = seriesMagnitudeNode.checked;
+      renderSliceChart();
+    });
+
+    matrixFrequencyIndexNode.addEventListener("input", () => {
+      activeKeyboardPanel = "matrix";
+      matrixState.frequency = Number(matrixFrequencyIndexNode.value);
+      syncMatrixControls();
+      renderMatrixViewer();
+    });
+
+    matrixPositionIndexNode.addEventListener("input", () => {
+      activeKeyboardPanel = "matrix";
+      matrixState.position = Number(matrixPositionIndexNode.value);
+      syncMatrixControls();
+      renderMatrixViewer();
+    });
+
+    matrixKeyboardTargetNode.addEventListener("change", () => {
+      activeKeyboardPanel = "matrix";
+      matrixState.keyboardTarget = matrixKeyboardTargetNode.value;
+    });
+
+    matrixHeatmapNode.addEventListener("click", (event) => {
+      if (!lastResult) {
+        return;
+      }
+
+      activeKeyboardPanel = "matrix";
+      const matrix = getMatrixSlice();
+      const cell = pickMatrixCell(event, matrix);
+      if (!cell) {
+        return;
+      }
+
+      matrixState.selectedCell = cell;
+      renderMatrixViewer();
+    });
+
+    document.getElementById("refresh-files").addEventListener("click", refreshFiles);
+
+    document.getElementById("analyze-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const manualPath = document.getElementById("file-path").value.trim();
+      const selectedPath = fileSelectNode.value;
+      const directory = document.getElementById("directory").value.trim();
+
+      const payload = {
+        positions: Number(document.getElementById("positions").value),
+        sample_points: Number(document.getElementById("sample-points").value),
+        tx_count: Number(document.getElementById("tx-count").value),
+        rx_count: Number(document.getElementById("rx-count").value),
+        phase_accumulations: Number(document.getElementById("phase-accumulations").value),
+        ad_bits: Number(document.getElementById("ad-bits").value),
+      };
+
+      if (directory) {
+        payload.directory = directory;
+      }
+      if (manualPath) {
+        payload.file_path = manualPath;
+      } else if (selectedPath) {
+        payload.file_path = selectedPath;
+      }
+
+      setStatus("分析中，请稍候...");
+
+      try {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.detail || "分析失败");
+        }
+        renderResult(result);
+        setStatus("分析完成。");
+      } catch (error) {
+        lastResult = null;
+        resultsNode.classList.add("hidden");
+        metaNode.classList.add("hidden");
+        chartsNode.classList.add("hidden");
+        sliceViewerNode.classList.add("hidden");
+        matrixViewerNode.classList.add("hidden");
+        sliceStatusNode.textContent = "请先完成分析。";
+        matrixStatusNode.textContent = "请先完成分析。";
+        matrixSelectionStatusNode.textContent = "点击矩阵查看对应的 x坐标、y坐标和值。";
+        setStatus(error.message, true);
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (!lastResult || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+        return;
+      }
+
+      const limits = getDimensionLimits();
+      const direction = event.key === "ArrowUp" ? 1 : -1;
+
+      if (activeKeyboardPanel === "matrix") {
+        const nextValue = matrixState[matrixState.keyboardTarget] + direction;
+        matrixState[matrixState.keyboardTarget] = Math.min(
+          Math.max(nextValue, 1),
+          limits[matrixState.keyboardTarget],
+        );
+        syncMatrixControls();
+        renderMatrixViewer();
+      } else {
+        const nextValue = sliceState.fixedIndices[sliceState.keyboardTarget] + direction;
+        sliceState.fixedIndices[sliceState.keyboardTarget] = Math.min(
+          Math.max(nextValue, 1),
+          limits[sliceState.keyboardTarget],
+        );
+        syncSliceControls();
+        renderSliceChart();
+      }
+
+      event.preventDefault();
+    });
+
+    refreshFiles();
+  </script>
+</body>
+</html>
